@@ -1,0 +1,17 @@
+.env
+__pycache__/
+*.pyc
+*.pyo
+*.db
+.venv/
+venv/
+.streamlit/
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+.pytest_tmp/
+
+.claude/
+.pytest_tmp/
+dev_status_board.db
