@@ -24,6 +24,15 @@ class GitHubClient:
             self.session.headers["Authorization"] = f"token {self.token}"
         self.session.headers["Accept"] = "application/vnd.github.v3+json"
 
+    def _require_token(self) -> None:
+        if not self.token:
+            raise GitHubAPIError(0, "GITHUB_TOKENが設定されていません")
+
+    @staticmethod
+    def _require_repo(owner: str, repo: str) -> None:
+        if not owner or not repo:
+            raise GitHubAPIError(0, "GitHubリポジトリのowner/repo情報が不足しています")
+
     def _handle_error_response(self, response: requests.Response) -> None:
         status = response.status_code
         if status < 400:
@@ -62,7 +71,10 @@ class GitHubClient:
         except requests.exceptions.RequestException as exc:
             raise GitHubAPIError(0, "GitHub APIリクエストに失敗しました") from exc
         self._handle_error_response(response)
-        return response.json()
+        try:
+            return response.json()
+        except (ValueError, requests.exceptions.JSONDecodeError):
+            raise GitHubAPIError(0, "GitHub APIから不正なJSON応答を受信しました")
 
     def _get_paginated(self, path: str, params: dict | None = None) -> list[dict]:
         query = dict(params or {})
@@ -79,8 +91,7 @@ class GitHubClient:
         return result
 
     def get_repos(self, owner: str = "") -> list[dict]:
-        if not self.token:
-            raise GitHubAPIError(0, "GITHUB_TOKENが設定されていません")
+        self._require_token()
         repos = self._get_paginated("/user/repos", {"visibility": "all", "affiliation": "owner,collaborator,organization_member", "sort": "updated"})
         target = owner or self.owner
         return [r for r in repos if r.get("owner", {}).get("login", "").lower() == target.lower()] if target else repos
@@ -93,6 +104,16 @@ class GitHubClient:
 
     def get_open_issues(self, owner: str, repo: str) -> list[dict]:
         return [item for item in self._get_paginated(f"/repos/{owner}/{repo}/issues", {"state": "open"}) if "pull_request" not in item]
+
+    def get_all_issues(self, owner: str, repo: str) -> list[dict]:
+        self._require_token()
+        self._require_repo(owner, repo)
+        return [item for item in self._get_paginated(f"/repos/{owner}/{repo}/issues", {"state": "all"}) if "pull_request" not in item]
+
+    def get_milestones(self, owner: str, repo: str) -> list[dict]:
+        self._require_token()
+        self._require_repo(owner, repo)
+        return self._get_paginated(f"/repos/{owner}/{repo}/milestones", {"state": "all"})
 
     def get_workflow_runs(self, owner: str, repo: str) -> list[dict]:
         result: list[dict] = []

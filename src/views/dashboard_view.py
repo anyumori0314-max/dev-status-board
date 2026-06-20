@@ -1,6 +1,7 @@
 import streamlit as st
 
 from src.controllers.project_controller import ProjectController
+from src.controllers.roadmap_controller import RoadmapController
 from src.controllers.sync_controller import SyncController
 
 
@@ -20,6 +21,7 @@ def render_dashboard():
             elif result["status"] == "failure":
                 st.error(f"{project.github_repo}: 同期失敗。既存値を保持しました")
         st.rerun()
+    roadmap_ctrl = RoadmapController()
     for project in projects:
         status = controller.get_project_status(project.id)
         repo = status["repo_snapshot"]
@@ -34,6 +36,33 @@ def render_dashboard():
             cols[2].metric("Actions", repo.latest_action_conclusion if repo and repo.latest_action_conclusion else "なし")
             if local and local.has_uncommitted_changes:
                 st.warning("未コミット変更があります")
+            _render_roadmap_summary(roadmap_ctrl, project.id)
+
+
+def _render_roadmap_summary(roadmap_ctrl, project_id):
+    try:
+        data = roadmap_ctrl.get_dashboard_roadmap_summary(project_id)
+    except Exception:
+        return
+
+    if not data.get("has_data"):
+        st.caption("ロードマップ: 未同期")
+        return
+
+    cols = st.columns(5)
+    cols[0].metric("Roadmap Open", data["open_issue_count"])
+    current = data.get("current_issue")
+    if current:
+        cols[1].caption(f"作業中: #{current.issue.github_number} {current.issue.title}")
+    else:
+        cols[1].caption("作業中: なし")
+    cols[2].metric("ブロッカー", data["blocker_count"])
+    next_issue = data.get("next_issue")
+    if next_issue:
+        cols[3].caption(f"次: #{next_issue.issue.github_number} {next_issue.issue.title}")
+    else:
+        cols[3].caption("次: なし")
+    cols[4].metric("MS進捗", f"{data['current_milestone_progress']:.0%}")
 
 
 def _render_warnings(repo_snap, local_snap, project):
