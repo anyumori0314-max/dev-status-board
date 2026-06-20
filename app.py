@@ -9,6 +9,7 @@ from src.views.dashboard_view import render_dashboard
 from src.views.launch_view import render_launch_view
 from src.views.project_detail_view import render_project_detail
 from src.views.prompt_view import render_prompt_view
+from src.views.roadmap_view import render_roadmap_view
 
 
 def initialize_app() -> None:
@@ -59,6 +60,7 @@ def main() -> None:
         "プロジェクト詳細": render_project_detail,
         "ブランチ管理": render_branch_view,
         "プロンプト生成": render_prompt_view,
+        "開発ロードマップ": render_roadmap_view,
         "開発開始": render_launch_view,
     }
     page = st.sidebar.radio("メニュー", list(pages))
